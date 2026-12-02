@@ -119,6 +119,11 @@ export function createLocalBackend(storage: Storage = localStorage, session: Sto
       // 로컬 모드에서는 소셜 로그인 흉내만 낸다 (탭마다 같은 테스트 계정)
       setUser({ id: `local-${provider}`, email: `${provider}@local.test` })
     },
+    async signInAnonymously() {
+      const u: AuthUser = { id: `local-anon-${randomId(10)}`, anon: true }
+      setUser(u)
+      return u
+    },
     async signUpEmail(email, password) {
       const db = read()
       const key = email.trim().toLowerCase()

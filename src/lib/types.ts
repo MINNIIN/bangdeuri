@@ -8,6 +8,8 @@ export type ThemeId = 'pink' | 'studio' | 'night'
 export interface AuthUser {
   id: string
   email?: string
+  /** 로그인 없이 바로 시작한 익명 계정 (이 브라우저에서만 이어진다) */
+  anon?: boolean
 }
 
 /** 회원의 닉네임과 직접 만든 미니미 */

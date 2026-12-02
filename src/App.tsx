@@ -11,6 +11,7 @@ import { armChime } from './lib/chime'
 import { TimerDock } from './components/TimerDock'
 import { backend } from './lib/backend'
 import { detectEntry, stripTags } from './lib/entry'
+import { LOGIN_REQUIRED } from './lib/flags'
 import { RETURN_KEY, roomIdFrom, roomUrl } from './lib/links'
 import type { AuthUser, Profile } from './lib/types'
 
@@ -34,6 +35,11 @@ export interface AppContext {
   user: AuthUser | null
   profile: Profile | null
   setProfile: (p: Profile) => void
+  /**
+   * '내 방 만들기': 로그인했으면 방 만들기로, 로그인을 꺼 뒀으면(VITE_LOGIN=off) 익명 계정으로 바로,
+   * 아니면 로그인 화면으로
+   */
+  start: () => void
 }
 
 const QUERY_ROUTES = ['new', 'login', 'me', 'inbox', 'stats'] as const
@@ -153,7 +159,8 @@ export default function App() {
 
   // 로그인 화면에서 로그인하면 (소셜 로그인에서 돌아와도) 첫 화면으로
   useEffect(() => {
-    if (!authReady || !user || route.kind !== 'login') return
+    // 바로 시작한 익명 계정은 기존 회원으로 로그인하러 온 것이라 로그인 화면을 그대로 둔다
+    if (!authReady || !user || user.anon || route.kind !== 'login') return
     // 남의 방에서 로그인하러 왔으면 그 방으로 돌아간다
     let back: string | null = null
     try {
@@ -165,19 +172,51 @@ export default function App() {
     replace(back ? { kind: 'room', slug: back } : { kind: 'home' })
   }, [authReady, user, route.kind, replace])
 
-  const ctx: AppContext = { go, replace, toast, user, profile, setProfile }
+  // 두 번 눌러도 익명 계정은 하나만 만든다
+  const starting = useRef(false)
+  const start = useCallback(() => {
+    if (user) return go({ kind: 'create' })
+    if (LOGIN_REQUIRED) return go({ kind: 'login' })
+    if (starting.current) return
+    starting.current = true
+    backend
+      .signInAnonymously()
+      .then((u) => {
+        // onAuthChange를 기다리지 않고 바로 넘긴다 (새 계정이라 프로필은 아직 없다)
+        setUser(u)
+        setProfile(null)
+        go({ kind: 'create' })
+      })
+      .catch(() => {
+        toast('지금은 바로 시작이 안 돼요. 로그인해서 시작해 주세요')
+        go({ kind: 'login' })
+      })
+      .finally(() => {
+        starting.current = false
+      })
+  }, [user, go, toast])
+
+  const ctx: AppContext = { go, replace, toast, user, profile, setProfile, start }
 
   if (showGallery) return <Gallery />
 
   let screen
   if (!authReady) screen = <main className="screen center muted">문 여는 중…</main>
-  // 처음 가입하면 닉네임과 내 미니미부터 만든다 (방 링크로 왔어도 만들고 나면 그 방으로)
-  else if (user && !profile && route.kind !== 'login') screen = <ProfileScreen ctx={ctx} first />
+  // 처음 가입하면 닉네임과 내 미니미부터 만든다 (방 링크로 왔어도 만들고 나면 그 방으로).
+  // 바로 시작한 익명 계정은 방을 만들 때만 (미니미를 안 만들고 나갔다가 친구 방 링크로 와도 막지 않는다)
+  else if (user && !profile && (user.anon ? route.kind === 'create' : route.kind !== 'login')) screen = <ProfileScreen ctx={ctx} first />
   else if (route.kind === 'login') screen = <AuthScreen ctx={ctx} />
   else if (route.kind === 'me') screen = user ? <ProfileScreen ctx={ctx} /> : <AuthScreen ctx={ctx} />
   else if (route.kind === 'inbox') screen = user ? <InboxScreen ctx={ctx} /> : <AuthScreen ctx={ctx} reason="받은 메시지함은 개발자 계정으로 로그인해야 볼 수 있어요" />
   else if (route.kind === 'stats') screen = user ? <StatsScreen ctx={ctx} /> : <AuthScreen ctx={ctx} reason="유입 통계는 개발자 계정으로 로그인해야 볼 수 있어요" />
-  else if (route.kind === 'create') screen = user ? <CreateScreen ctx={ctx} /> : <AuthScreen ctx={ctx} reason="방을 만들려면 로그인해 주세요" />
+  else if (route.kind === 'create')
+    screen = user ? (
+      <CreateScreen ctx={ctx} />
+    ) : LOGIN_REQUIRED ? (
+      <AuthScreen ctx={ctx} reason="방을 만들려면 로그인해 주세요" />
+    ) : (
+      <AutoStart ctx={ctx} />
+    )
   else if (route.kind === 'room') screen = (
       <Suspense fallback={<main className="screen center muted">동네 골목 들어가는 중…</main>}>
         <RoomScreen key={route.slug} ctx={ctx} slug={route.slug} />
@@ -195,4 +234,11 @@ export default function App() {
       </div>
     </div>
   )
+}
+
+/** 로그인 없이 방 만들기 주소(?new)로 바로 왔을 때: 익명 계정을 만들고 넘어간다 */
+function AutoStart({ ctx }: { ctx: AppContext }) {
+  const { start } = ctx
+  useEffect(start, [start])
+  return <main className="screen center muted">문 여는 중…</main>
 }

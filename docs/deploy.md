@@ -45,6 +45,15 @@
 
 > `public/privacy.html` 맨 아래 연락처에 운영자 이메일을 적어 둔다.
 
+### 로그인 없이 바로 시작 (VITE_LOGIN)
+
+- `.env.production`의 `VITE_LOGIN=off`면 첫 화면 "내 방 만들러 가기"가 로그인 화면 없이 바로 미니미 만들기 → 방 만들기로 간다. 뒤에서 Supabase **익명 계정**을 만든다.
+- 필요한 설정: **Authentication → Sign In / Providers → Allow anonymous sign-ins** 켜기. 꺼져 있으면 로그인 화면으로 돌아간다.
+- 다시 켜려면 `VITE_LOGIN=on`으로 바꾸고 push (빌드 때 박히는 값이라 다시 배포해야 바뀐다). Cloudflare 환경 변수에 `VITE_LOGIN`을 넣으면 그 값이 이긴다.
+- 익명 방 주인은 **그 브라우저에서만** 방을 고칠 수 있다 (브라우저 데이터를 지우거나 다른 기기·카톡 안 브라우저에서 열면 주인이 아니다). 방 링크는 그대로라 친구들은 계속 놀러 온다.
+- 기존 회원은 첫 화면 "이미 방이 있어요 · 로그인"으로 로그인한다.
+- 익명 계정은 IP당 시간당 30개로 막혀 있다 (Authentication → Rate Limits). 버려진 익명 계정은 `auth.users`의 `is_anonymous = true`로 찾을 수 있다.
+
 ## 3. 푸시 알림 (선택)
 
 ```bash

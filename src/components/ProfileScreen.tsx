@@ -63,8 +63,12 @@ export function ProfileScreen({ ctx, first = false }: { ctx: AppContext; first?:
           {busy ? '저장하는 중…' : first ? '이 모습으로 시작하기' : '저장하기'}
         </button>
         {first && (
-          <button className="link center-link" onClick={() => backend.signOut()}>
-            다른 계정으로 로그인
+          <button
+            className="link center-link"
+            // 바로 시작한 익명 계정은 아직 방이 없으니 그냥 나가서 로그인 화면으로
+            onClick={() => backend.signOut().then(() => ctx.user?.anon && ctx.go({ kind: 'login' }))}
+          >
+            {ctx.user?.anon ? '이미 방이 있어요 · 로그인' : '다른 계정으로 로그인'}
           </button>
         )}
       </div>

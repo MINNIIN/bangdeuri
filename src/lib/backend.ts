@@ -18,6 +18,8 @@ export interface Backend {
   onAuthChange(cb: (user: AuthUser | null) => void): () => void
   /** 카카오·구글 로그인 페이지로 이동한다. 돌아오면 onAuthChange로 알 수 있다 */
   signInWith(provider: SocialProvider): Promise<void>
+  /** 로그인 화면 없이 바로 시작: 이 브라우저에만 이어지는 익명 계정을 만든다 */
+  signInAnonymously(): Promise<AuthUser>
   signUpEmail(email: string, password: string): Promise<void>
   signInEmail(email: string, password: string): Promise<void>
   resetPassword(email: string): Promise<void>

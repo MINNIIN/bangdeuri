@@ -134,7 +134,7 @@ export const toMessage = (r: MessageRow): ChatMessage => ({
   createdAt: r.created_at,
 })
 
-const toUser = (u: User | null | undefined): AuthUser | null => (u ? { id: u.id, email: u.email } : null)
+const toUser = (u: User | null | undefined): AuthUser | null => (u ? { id: u.id, email: u.email, ...(u.is_anonymous && { anon: true }) } : null)
 
 /** Supabase 에러 → 화면 문구용 코드 (rules.ts ERROR_TEXT) */
 function code(e: { message?: string; code?: string } | null): string {
@@ -181,6 +181,11 @@ export function createSupabaseBackend(url: string, key: string): Backend {
     },
     async signInWith(provider) {
       check(await sb.auth.signInWithOAuth({ provider, options: { redirectTo: backTo() } }))
+    },
+    async signInAnonymously() {
+      const user = toUser(check(await sb.auth.signInAnonymously()).user)
+      if (!user) throw new Error('unknown')
+      return user
     },
     async signUpEmail(email, password) {
       const data = check(await sb.auth.signUp({ email: email.trim(), password }))

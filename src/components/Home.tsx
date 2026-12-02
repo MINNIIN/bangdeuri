@@ -6,6 +6,7 @@ import { defaultDecor } from '../art/decor'
 import { ITEMS } from '../art/items'
 import { themeById } from '../art/themes'
 import { backend } from '../lib/backend'
+import { LOGIN_REQUIRED } from '../lib/flags'
 import { allOff, isIOS, needsUpgrade, prefsFor, pushSupport, savedPrefs, setPushPrefs } from '../lib/push'
 import { charLength, clip, errorText, FEEDBACK_CONTACT_MAX, FEEDBACK_MAX } from '../lib/rules'
 import { store, type VisitedRoom } from '../lib/storage'
@@ -81,9 +82,14 @@ function Landing({ ctx }: { ctx: AppContext }) {
       </section>
 
       <div className="actions">
-        <button className="btn btn-primary btn-big" onClick={() => ctx.go({ kind: 'login' })}>
+        <button className="btn btn-primary btn-big" onClick={ctx.start}>
           내 방 만들러 가기
         </button>
+        {!LOGIN_REQUIRED && (
+          <button className="link center-link" onClick={() => ctx.go({ kind: 'login' })}>
+            이미 방이 있어요 · 로그인
+          </button>
+        )}
       </div>
 
       <VisitedRooms ctx={ctx} />
@@ -115,6 +121,14 @@ function Dashboard({ ctx }: { ctx: AppContext }) {
   const profile = ctx.profile!
   const [rooms, setRooms] = useState<Room[] | null>(null)
   const [unread, setUnread] = useState<Record<string, number>>({})
+  const [leaving, setLeaving] = useState(false)
+  const anon = !!ctx.user?.anon
+  /** 익명 계정에서 기존 회원 계정으로: 나가면 이 익명 계정으로는 다시 못 들어온다 */
+  const toLogin = () =>
+    backend.signOut().then(() => {
+      setLeaving(false)
+      ctx.go({ kind: 'login' })
+    })
 
   useEffect(() => {
     let alive = true
@@ -198,9 +212,33 @@ function Dashboard({ ctx }: { ctx: AppContext }) {
       <AdminInbox ctx={ctx} />
       <FeedbackButton ctx={ctx} />
 
-      <button className="link center-link" onClick={() => backend.signOut().then(() => ctx.toast('로그아웃했어요'))}>
-        로그아웃
-      </button>
+      {anon ? (
+        <>
+          <p className="panel-tip">로그인 없이 쓰고 있어요. 내 방은 지금 이 브라우저에서 고칠 수 있어요</p>
+          <button className="link center-link" onClick={() => (rooms?.length ? setLeaving(true) : void toLogin())}>
+            기존 회원이면 로그인
+          </button>
+          <Sheet open={leaving} onClose={() => setLeaving(false)} title="기존 계정으로 로그인">
+            <p className="confirm-text">
+              지금 만든 방은 이 브라우저에만 이어져 있어요.
+              <br />
+              다른 계정으로 로그인하면 이 방은 친구들이 놀러 올 수는 있지만, 다시 꾸미거나 고칠 수는 없어요.
+            </p>
+            <div className="row">
+              <button className="btn" onClick={() => setLeaving(false)}>
+                그냥 쓸래
+              </button>
+              <button className="btn btn-danger" onClick={() => void toLogin()}>
+                로그인하러 가기
+              </button>
+            </div>
+          </Sheet>
+        </>
+      ) : (
+        <button className="link center-link" onClick={() => backend.signOut().then(() => ctx.toast('로그아웃했어요'))}>
+          로그아웃
+        </button>
+      )}
       <a className="link center-link" href="/privacy.html">
         개인정보처리방침
       </a>

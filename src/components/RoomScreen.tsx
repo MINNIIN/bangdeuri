@@ -831,13 +831,12 @@ export function RoomScreen({ ctx, slug }: { ctx: AppContext; slug: string }) {
   }
 
   const goMakeRoom = () => {
-    if (ctx.user) return ctx.go({ kind: 'create' })
     try {
       sessionStorage.removeItem(RETURN_KEY)
     } catch {
       // 상관없다
     }
-    ctx.go({ kind: 'login' })
+    ctx.start()
   }
 
   const selectedItem = selected ? itemById(selected.item) : undefined
